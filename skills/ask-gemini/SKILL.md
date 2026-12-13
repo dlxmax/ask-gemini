@@ -1,13 +1,13 @@
 ---
 name: ask-gemini
-description: Send a prompt to any Google Gemini model through the Gemini Interactions API and get the reply back, for a second opinion or a task Gemini does better. A main use is polishing non-English writing, especially Korean, into native-quality prose, since Claude's Korean tends to sound translated or stiff. Use this whenever you write, translate, or edit Korean (or Japanese, Chinese, or other non-English text) that a person will read (emails, messages, docs, UI strings, worksheets), even if the user doesn't mention Gemini. Also use it to probe prompt wording for a Gemini generating call, a Decisions question (gemini-decision-1) or an embedding setup on a few cases before any bench (probe.py), and when the user says "ask Gemini", "run it by Gemini", "what does Gemini think", or names a Gemini model. Not for writing code that calls the Gemini API (that's gemini-interactions-api).
+description: Send a prompt to any Google Gemini model through the Gemini Interactions API and get the reply back, for a second opinion or a task Gemini does better. A main use is polishing non-English writing, especially Korean, into native-quality prose, since Claude's Korean tends to sound translated or stiff. Use this whenever you write, translate, or edit Korean (or Japanese, Chinese, or other non-English text) that a person will read (emails, messages, docs, UI strings, worksheets), even if the user doesn't mention Gemini. Also use it for OCR of scanned Korean (or other) pages, images and PDFs (`--ocr -a FILE`), and to probe prompt wording for a Gemini generating call, a Decisions question (gemini-decision-1) or an embedding setup on a few cases before any bench (probe.py), and when the user says "ask Gemini", "run it by Gemini", "what does Gemini think", or names a Gemini model. Not for writing code that calls the Gemini API (that's gemini-interactions-api).
 ---
 
 # ask-gemini
 
 Run: `uv run -q --script <skill-dir>/scripts/ask_gemini.py [opts] "prompt"` (or `-f FILE`, or stdin; use a file or `<<'EOF'` for anything with quotes, `$` or newlines). Reply on stdout; stderr names the model that answered.
 
-Options: `-m MODEL` (default `gemini-3.5-flash-lite`; harder work: `gemini-3.6-flash`, `gemini-3.1-pro-preview`; current IDs in gemini-interactions-api) · `--polish LANG` `--register TEXT` `--notes TEXT` · `-s TEXT` / `--system-file F` · `--thinking low|medium|high` · `--fallback M` / `--no-fallback` (use when the user named the model) · `--previous-interaction-id ID` (resend system instruction) · `--no-store` · `--json`.
+Options: `-m MODEL` (default `gemini-3.5-flash-lite`; harder work: `gemini-3.6-flash`, `gemini-3.1-pro-preview`; current IDs in gemini-interactions-api) · `--polish LANG` `--register TEXT` `--notes TEXT` · `-s TEXT` / `--system-file F` · `--thinking low|medium|high` · `--fallback M` / `--no-fallback` (use when the user named the model) · `--previous-interaction-id ID` (resend system instruction) · `--no-store` · `--json` · `-a FILE` (image, PDF, audio or video, repeatable, inline, ~18 MB total) · `--ocr` (verbatim transcription preset, needs `-a`).
 
 Keys: `GEMINI_API_KEY` (comma list) or `~/.config/ask-gemini/config.json` / `$ASK_GEMINI_KEY_FILE`. Never print or cat keys. Rotation, parking, fallback and retries are built in: don't retry yourself. If a fallback model answered a polish, check harder.
 
@@ -19,6 +19,10 @@ Keys: `GEMINI_API_KEY` (comma list) or `~/.config/ask-gemini/config.json` / `$AS
 4. Tell the user Gemini polished it. For exact short text (legal, UI labels), show both.
 
 Long or Markdown docs: one file per call; `--notes` "Edit only the Korean. Headings byte-for-byte. Same lines and order. Keep code, URLs, link targets, numbers, `<br>`, trailing two-space breaks. Whole file, no fences." Save to a new file, then `check_polish.py --fix --korean orig.md polished.md`; fix every report by hand, rerun until clean, read the wording diff. Trap: `**x(y)**을` renders literal `**`; write `**x**(y)을`.
+
+## OCR and images
+
+Scanned Korean papers, screenshots, photos of text: `--ocr -a page.pdf` (or `-a p1.png -a p2.png`); the prompt is optional. Gemini reads Korean scans far better than tesseract. A scanned PDF can go in whole; for a large one, split pages or render with `pdftoppm -r 200 -png`. Spot-check numbers and table cells against the image before quoting them. Any other question about a file: `-a FILE "question"`.
 
 ## Probe wording (probe.py)
 

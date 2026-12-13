@@ -33,11 +33,13 @@ stored there only as short SHA-256 fingerprints.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import datetime as dt
 import fcntl
 import hashlib
 import json
+import mimetypes
 import os
 import random
 import re
@@ -57,6 +59,30 @@ STATE_DIR = Path(os.environ.get("ASK_GEMINI_STATE_DIR", Path.home() / ".cache" /
 # Format: {"day_dead": [[model, key_index, until_epoch], ...], "cooldown": [[...], ...]}
 EXTRA_PARKS = [Path(x).expanduser() for x in os.environ.get("ASK_GEMINI_EXTRA_PARKS", "").split(",") if x.strip()]
 JSON_KEY_FIELDS = ("gemini_api_key", "llm_api_key", "api_key")
+
+# --ocr: transcribe attached images/PDFs verbatim.
+OCR_SYSTEM = ("Transcribe all text in the attached files exactly as written, in its original "
+              "language. Do not translate, summarise, correct or add anything. Keep the reading "
+              "order, headings and paragraph breaks. Render tables as Markdown tables and keep every "
+              "number, unit, symbol and equation. Mark anything illegible as [illegible]. For a "
+              "figure, give its caption and any text or axis labels in it.")
+ATTACH_LIMIT = 18 * 1024 * 1024  # inline data budget per request (Gemini caps requests at ~20 MB)
+
+
+def attachment_part(path: str) -> dict:
+    """An inline image/PDF/audio/video content part for the Interactions API."""
+    f = Path(path)
+    if not f.is_file():
+        die(f"attachment not found: {path}", 2)
+    mime = mimetypes.guess_type(f.name)[0] or ""
+    if mime == "application/pdf":
+        kind = "document"
+    elif mime.split("/")[0] in ("image", "audio", "video"):
+        kind = mime.split("/")[0]
+    else:
+        die(f"unsupported attachment type for {path} ({mime or 'unknown'}); use an image, PDF, audio or video file", 2)
+    return {"type": kind, "data": base64.b64encode(f.read_bytes()).decode("ascii"), "mime_type": mime}
+
 
 # Default register when --polish is used without --register.
 _KO_REGISTER = "해요체 (casual-polite: sentence endings -아요/-어요/-요, not 합니다체 and not 반말)"
@@ -407,6 +433,10 @@ def main() -> None:
                    help="Preset: rewrite the input as native-quality prose in LANGUAGE (e.g. Korean).")
     p.add_argument("--register", help="With --polish: target register/tone (Korean default: 해요체).")
     p.add_argument("--notes", help="With --polish: extra instructions (audience, terms to keep, etc.).")
+    p.add_argument("-a", "--attach", action="append", default=[], metavar="FILE",
+                   help="Attach an image, PDF, audio or video file (repeatable), sent inline.")
+    p.add_argument("--ocr", action="store_true",
+                   help="Preset: transcribe the attached files verbatim (prompt optional).")
     p.add_argument("--thinking", choices=["low", "medium", "high"],
                    default=os.environ.get("ASK_GEMINI_THINKING", "medium"),
                    help="thinking_level (default medium, or env ASK_GEMINI_THINKING).")
@@ -420,14 +450,27 @@ def main() -> None:
         prompt = Path(args.file).read_text(encoding="utf-8")
     elif args.prompt is not None:
         prompt = args.prompt
+    elif args.ocr:
+        prompt = ""  # never wait on stdin: agent shells leave it open
     elif not sys.stdin.isatty():
         prompt = sys.stdin.read()
     else:
         die("no prompt given (pass text, --file, or pipe stdin)", 2)
+    if not prompt.strip() and args.ocr:
+        prompt = "Transcribe the attached files."
     if not prompt.strip():
         die("prompt is empty", 2)
+    if args.ocr and not args.attach:
+        die("--ocr needs at least one --attach FILE", 2)
+    if args.ocr and args.polish:
+        die("--ocr and --polish can't be combined; transcribe first, then polish", 2)
+    parts = [attachment_part(a) for a in args.attach]
+    if sum(len(x["data"]) for x in parts) * 3 // 4 > ATTACH_LIMIT:
+        die("attachments too large to send inline (over ~18 MB); split the PDF or lower the image resolution", 2)
 
     system = build_polish_system(args.polish, args.register, args.notes) if args.polish else None
+    if args.ocr:
+        system = OCR_SYSTEM
     for extra in (Path(args.system_file).read_text(encoding="utf-8") if args.system_file else None, args.system):
         if extra:
             system = (system + "\n\n" if system else "") + extra
@@ -437,7 +480,7 @@ def main() -> None:
     except ImportError:
         die("google-genai not installed. Run with `uv run` or `pip install -U 'google-genai>=2.3.0'`.")
 
-    kwargs: dict = {"input": prompt}
+    kwargs: dict = {"input": [{"type": "text", "text": prompt}, *parts] if parts else prompt}
     if system:
         kwargs["system_instruction"] = system
     kwargs["generation_config"] = {"thinking_level": args.thinking}

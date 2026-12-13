@@ -6,6 +6,7 @@ Uses:
 
 - **Second opinions** from any Gemini model, with key rotation and model fallback built for free-tier keys.
 - **Polishing non-English writing.** Claude's Korean, for example, is usually correct but often sounds translated. Claude writes the content, Gemini rewrites it into native prose (Korean defaults to 해요체), and Claude checks the result.
+- **OCR and file questions.** `--ocr -a scan.pdf` transcribes scanned pages, screenshots and photos of text verbatim, tables and numbers included. Gemini reads Korean scans far better than tesseract. `-a FILE "question"` asks anything about an image, PDF, audio or video file.
 - **Prompt probes.** `scripts/probe.py` compares 2-4 prompt wordings on a few cases with a pinned model and no cache, for a generating call, a Decisions question (`gemini-decision-1`) or an embedding setup.
 
 ## Install
@@ -47,6 +48,8 @@ uv run -q --script $S --polish Korean --register "합쇼체, formal" -f draft.md
 uv run -q --script $S --polish Japanese --notes "for a business email" -f draft.md
 uv run -q --script $S -m gemini-3.1-pro-preview "Explain monads in two sentences."
 uv run -q --script $S --previous-interaction-id <id> "And give an example."
+uv run -q --script $S --ocr -a scan.pdf                               # transcribe a scanned page
+uv run -q --script $S -a chart.png "What does the y axis measure?"
 ```
 
 For long Markdown docs, check Gemini's output before using it:
@@ -69,6 +72,8 @@ It restores line endings, flags changed headings, links, code, URLs and numbers,
 | `--previous-interaction-id` | Continue a conversation |
 | `--no-store` | Don't store the interaction server-side |
 | `--json` | Print `{model, interaction_id, text}` |
+| `-a FILE` / `--attach FILE` | Attach an image, PDF, audio or video file (repeatable, sent inline, about 18 MB total) |
+| `--ocr` | Transcribe the attached files verbatim; the prompt is optional |
 
 ## Quotas, multiple keys and errors
 
