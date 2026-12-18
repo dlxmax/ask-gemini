@@ -9,7 +9,8 @@ once the key list is known. It may define any of:
   note_429(model, key_idx, error_text)  record a quota error
   config() -> dict                      extra config passed to decide/embed
   decide(keys, input, questions, config) / embed(keys, texts, config, model=, task=)
-                                        replace probe.py's own Decisions/embeddings calls
+                                        replace probe.py's own Decisions/embeddings calls;
+                                        decide must use config["decision_model"]
 
 Missing functions are no-ops. Without a hook file, ask-gemini uses only its own parks.
 """

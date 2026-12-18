@@ -1,7 +1,7 @@
 {
   "name": "ask-gemini",
   "description": "Let Claude call any Gemini model via the Interactions API: native-quality polishing of Korean and other non-English writing, OCR of scanned pages, images and PDFs (strong on Korean), file and image questions, second opinions, and prompt-wording probes.",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "author": { "name": "dlxmax" },
   "homepage": "https://github.com/dlxmax/ask-gemini",
   "repository": "https://github.com/dlxmax/ask-gemini",

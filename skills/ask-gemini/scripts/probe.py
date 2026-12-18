@@ -9,7 +9,8 @@ Modes:
   generate  each variant file is a prompt; {{case}} is replaced by the case text (else the case
             is appended in <case> tags). Runs = calls per variant x case. Optional --schema.
   decide    each variant file is a Decisions `questions` JSON object; each case is the input.
-            POST /v1beta/decisions (gemini-decision-1). Deterministic, so runs default to 1.
+            POST /v1beta/decisions (gemini-decision-2; -m gemini-decision-1 for the old model).
+            Deterministic, so runs default to 1.
   embed     each case file holds two texts split by a line `---`; prints cosine per
             (model, task) given by --embed MODEL:TASK (repeatable).
 
@@ -37,6 +38,7 @@ from ask_gemini import DEFAULT_FALLBACKS, DEFAULT_MODEL, Fatal, _load_keys, call
 
 import quota_hook  # noqa: E402
 
+DEFAULT_DECISION_MODEL = "gemini-decision-2"
 API = "https://generativelanguage.googleapis.com/v1beta"
 RETRYABLE = {429, 500, 502, 503, 504}
 _NEXT = random.randrange(1 << 16)  # spread decide/embed calls across keys
@@ -192,19 +194,20 @@ def run_decide(args, keys, variants, cases):
                 try:
                     if hook:
                         try:
-                            ans = hook(keys, read(c), questions, {**quota_hook.config(), "llm_cache_days": 0})
+                            ans = hook(keys, read(c), questions,
+                                       {**quota_hook.config(), "llm_cache_days": 0, "decision_model": args.model})
                         except Exception as e:  # noqa: BLE001 - hook errors become a failed cell
                             raise Fatal(f"quota hook decide: {e}") from e
                     else:
-                        ans = post(f"{API}/decisions", {"model": "gemini-decision-1", "input": read(c),
+                        ans = post(f"{API}/decisions", {"model": args.model, "input": read(c),
                                                         "questions": questions}, keys).get("answers")
                 except Fatal as e:
                     if "HTTP 400" in str(e):
                         raise  # a bad question fails every cell the same way
-                    rows += emit([failed(Path(v).stem, Path(c).stem, r + 1, "gemini-decision-1", e)])
+                    rows += emit([failed(Path(v).stem, Path(c).stem, r + 1, args.model, e)])
                     continue
                 rows += emit([{"variant": Path(v).stem, "case": Path(c).stem, "run": r + 1,
-                               "model": "gemini-decision-1", "text": json.dumps(ans, ensure_ascii=False)}])
+                               "model": args.model, "text": json.dumps(ans, ensure_ascii=False)}])
     return rows
 
 
@@ -278,7 +281,8 @@ def main() -> None:
     p.add_argument("-v", "--variant", action="append", default=[], help="Variant file, repeatable.")
     p.add_argument("-c", "--case", action="append", required=True, help="Case file, repeatable.")
     p.add_argument("-n", "--runs", type=int, help="Calls per variant x case (generate 2; decide/embed 1, deterministic).")
-    p.add_argument("-m", "--model", default=DEFAULT_MODEL, help="generate: pinned model.")
+    p.add_argument("-m", "--model",
+                   help=f"Pinned model (generate {DEFAULT_MODEL}; decide {DEFAULT_DECISION_MODEL}).")
     p.add_argument("--fallback-class", action="store_true",
                    help="generate: on failure rerun the case on another model of the same class.")
     p.add_argument("--thinking", default="medium", help="generate: thinking_level (per-model enum).")
@@ -296,6 +300,7 @@ def main() -> None:
     if args.mode == "embed" and not args.embed:
         die("embed mode needs at least one --embed MODEL:TASK", 2)
     args.runs = args.runs or (2 if args.mode == "generate" else 1)  # decide is deterministic
+    args.model = args.model or (DEFAULT_DECISION_MODEL if args.mode == "decide" else DEFAULT_MODEL)
     if not args.allow_ids:
         bad = [c for c in args.case if ID_RE.search(read(c))]
         if bad:

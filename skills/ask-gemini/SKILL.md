@@ -1,6 +1,6 @@
 ---
 name: ask-gemini
-description: Send a prompt to any Google Gemini model through the Gemini Interactions API and get the reply back, for a second opinion or a task Gemini does better. A main use is polishing non-English writing, especially Korean, into native-quality prose, since Claude's Korean tends to sound translated or stiff. Use this whenever you write, translate, or edit Korean (or Japanese, Chinese, or other non-English text) that a person will read (emails, messages, docs, UI strings, worksheets), even if the user doesn't mention Gemini. Also use it for OCR of scanned Korean (or other) pages, images and PDFs (`--ocr -a FILE`), and to probe prompt wording for a Gemini generating call, a Decisions question (gemini-decision-1) or an embedding setup on a few cases before any bench (probe.py), and when the user says "ask Gemini", "run it by Gemini", "what does Gemini think", or names a Gemini model. Not for writing code that calls the Gemini API (that's gemini-interactions-api).
+description: Send a prompt to any Google Gemini model through the Gemini Interactions API and get the reply back, for a second opinion or a task Gemini does better. A main use is polishing non-English writing, especially Korean, into native-quality prose, since Claude's Korean tends to sound translated or stiff. Use this whenever you write, translate, or edit Korean (or Japanese, Chinese, or other non-English text) that a person will read (emails, messages, docs, UI strings, worksheets), even if the user doesn't mention Gemini. Also use it for OCR of scanned Korean (or other) pages, images and PDFs (`--ocr -a FILE`), and to probe prompt wording for a Gemini generating call, a Decisions question (gemini-decision-2) or an embedding setup on a few cases before any bench (probe.py), and when the user says "ask Gemini", "run it by Gemini", "what does Gemini think", or names a Gemini model. Not for writing code that calls the Gemini API (that's gemini-interactions-api).
 ---
 
 # ask-gemini
@@ -30,7 +30,7 @@ Before any bench, when the question is wording.
 
 ```bash
 probe.py generate -v v1.txt -v v2.txt -c a.txt -c b.txt [--grep RE] [--out DIR] [-m M --thinking L --schema F --system-file F --fallback-class]
-probe.py decide   -v q1.json -v q2.json -c a.txt
+probe.py decide   -v q1.json -v q2.json -c a.txt [-m gemini-decision-1]   # default gemini-decision-2
 probe.py embed    --embed gemini-embedding-001:SEMANTIC_SIMILARITY -c pair.txt
 ```
 

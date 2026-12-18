@@ -7,7 +7,7 @@ Uses:
 - **Second opinions** from any Gemini model, with key rotation and model fallback built for free-tier keys.
 - **Polishing non-English writing.** Claude's Korean, for example, is usually correct but often sounds translated. Claude writes the content, Gemini rewrites it into native prose (Korean defaults to 해요체), and Claude checks the result.
 - **OCR and file questions.** `--ocr -a scan.pdf` transcribes scanned pages, screenshots and photos of text verbatim, tables and numbers included. Gemini reads Korean scans far better than tesseract. `-a FILE "question"` asks anything about an image, PDF, audio or video file.
-- **Prompt probes.** `scripts/probe.py` compares 2-4 prompt wordings on a few cases with a pinned model and no cache, for a generating call, a Decisions question (`gemini-decision-1`) or an embedding setup.
+- **Prompt probes.** `scripts/probe.py` compares 2-4 prompt wordings on a few cases with a pinned model and no cache, for a generating call, a Decisions question (`gemini-decision-2` by default, `-m` for another) or an embedding setup.
 
 ## Install
 
